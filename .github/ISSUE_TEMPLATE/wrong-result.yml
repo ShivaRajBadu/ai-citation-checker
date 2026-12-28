@@ -1,0 +1,31 @@
+name: A result was wrong
+description: A real source was called "Not found", or a made-up one was confirmed.
+title: "Wrong result: "
+labels: [wrong result]
+body:
+  - type: textarea
+    id: reference
+    attributes:
+      label: The reference or quote
+      description: Copy it as it stands in the report. Please leave out anything confidential.
+    validations:
+      required: true
+  - type: dropdown
+    id: said
+    attributes:
+      label: What did the checker say?
+      options: [Not found, Needs a look, Couldn't check, Confirmed, It didn't list this source at all]
+    validations:
+      required: true
+  - type: textarea
+    id: should
+    attributes:
+      label: What should it have said, and how do you know?
+      description: A link that shows the source exists, or doesn't, helps most.
+    validations:
+      required: true
+  - type: dropdown
+    id: file
+    attributes:
+      label: What kind of file was it?
+      options: [PDF, Word]

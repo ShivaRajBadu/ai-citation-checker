@@ -1,0 +1,10 @@
+name: An idea
+description: Something the checker could find, read or do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like it to do, and when would you use it?
+    validations:
+      required: true

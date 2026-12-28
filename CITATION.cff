@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: If you use this software in your research, please cite it like this.
+title: AI Citation Checker
+abstract: >-
+  A tool that checks the sources in PDF and Word reports. It finds citations that
+  don't exist, dead links, changed quotes, totals that don't add up and leftovers
+  of AI tools, and shows the evidence for each one.
+type: software
+authors:
+  - family-names: Badu
+    given-names: Shiva Raj
+version: 0.1.0
+date-released: 2026-12-28
+license: MIT
+repository-code: https://github.com/ShivaRajBadu/ai-citation-checker
+keywords:
+  - citation checker
+  - citation verification
+  - hallucinated citations
+  - reference checker
+  - research integrity
