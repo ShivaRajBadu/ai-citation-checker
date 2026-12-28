@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-1b7a4b.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/ShivaRajBadu/ai-citation-checker?color=10151c)](https://github.com/ShivaRajBadu/ai-citation-checker/releases)
 
-AI Citation Checker is a free, open-source tool that checks the sources in a PDF or Word report. It finds citations that don't exist, dead links, quotes that were changed, totals that don't add up, and marks that ChatGPT left in the text. You see the evidence for each one and decide what to do.
+AI Citation Checker is a free, open-source citation checker and reference checker for PDF and Word reports. It finds citations that don't exist, dead links, quotes that were changed, totals that don't add up, and marks that ChatGPT left in the text. You see the evidence for each one and decide what to do.
 
 It runs on your own computer. Your report isn't uploaded anywhere, and no AI is used to check it.
 
@@ -14,7 +14,7 @@ It runs on your own computer. Your report isn't uploaded anywhere, and no AI is 
 
 ## Why it exists
 
-AI tools write references that look right and lead nowhere. People call them hallucinated citations, and they have made it into reports that everybody read:
+AI tools write references that look right and lead nowhere. People call them fake references or hallucinated citations, and they have made it into reports that everybody read:
 
 - In May 2025, a US government report on children's health [cited studies that don't exist](https://www.notus.org/health-science/make-america-healthy-again-report-citation-errors).
 - In October 2025, Deloitte [agreed to refund part of its fee](https://apnews.com/article/australia-ai-errors-deloitte-ab54858680ffc4ae6555b31c8fb987f3) for a report to the Australian government that referred to research papers nobody had written.
@@ -115,7 +115,7 @@ There's no sign-in. The program only listens on your own computer, and from any 
 
 ## Questions
 
-### How do I check whether the citations from ChatGPT are real?
+### How do I check if citations from ChatGPT are real?
 
 Save the text as a PDF or Word file, together with its list of sources, and drop it in. The checker looks up every source and opens every link. It works the same way for Gemini, Claude, Copilot and people.
 
