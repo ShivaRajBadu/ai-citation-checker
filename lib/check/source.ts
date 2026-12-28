@@ -18,7 +18,8 @@ export function parts(entry: Entry): Entry[] {
   if (pieces.length < 2 || !pieces.every(piece => words(piece).length >= 4 && (yearsIn(piece).length > 0 || /https?:/.test(piece)))) {
     // Law style parts them with a full stop: "Author, Title (Publisher, 2002) 5–7. Author, Title (Publisher, 2004)."
     pieces = entry.text.split(/(?<=\((?:[^()]*\D)?(?:19|20)\d{2}\)[^().]{0,14})\.\s+(?=\p{Lu})/u)
-    if (pieces.length < 2 || !pieces.every(piece => words(piece).length >= 6 && /\([^()]*(19|20)\d{2}\)/.test(piece))) return [entry]
+    // "Davis, C. G. (2025). Title": after a name that ends in a full stop, the year only introduces the title.
+    if (pieces.length < 2 || pieces.some(piece => /\.\s*\((?:19|20)\d{2}[^()]*\)$/.test(piece)) || !pieces.every(piece => words(piece).length >= 6 && /\([^()]*(19|20)\d{2}\)/.test(piece))) return [entry]
   }
   const addresses = addressesIn(entry.text)
   return pieces.map(piece => {

@@ -21,7 +21,7 @@ after(() => assert.deepEqual([...new Set(asked)], [], 'a test went to the intern
 const folder = mkdtempSync(join(tmpdir(), 'citation-checker-'))
 process.env.DATA_DIR = folder
 const { save } = await import('../lib/keep.ts')
-const { checkLink, checkSource } = await import('../lib/check/source.ts')
+const { checkLink, checkSource, parts } = await import('../lib/check/source.ts')
 const { checkQuote } = await import('../lib/check/quote.ts')
 const { isInside, visit } = await import('../lib/check/visit.ts')
 const { runChecks } = await import('../lib/run.ts')
@@ -248,4 +248,10 @@ test('made-up report and link names lead nowhere', async () => {
   for (const id of ['../../etc', '..', 'x', 'a/b/c/d/e/f/', '............']) { assert.equal(await store.load(id), null, id); await store.remove(id) }
   assert.equal(await store.byToken('../../../../etc/passwd'), null)
   assert.equal(await store.byToken('a'.repeat(22)), null)
+})
+
+test('the year after an author’s name doesn’t cut a source in two', () => {
+  const text = 'Davis, C. G., & Goldfield, G. S. (2025). Limiting social media use decreases depression, anxiety, and fear of missing out. Psychology of Popular Media, 14(1), 1–11. (Published online 2023).'
+  assert.equal(parts({ text, links: [], label: '388' }).length, 1)
+  assert.equal(parts({ text: 'Terry Carney, Social Security Law and Policy (Federation Press, 2006) 5–7. Joel Handler, Law and the Search for Community (University Press, 1990).', links: [], label: '9' }).length, 2)
 })

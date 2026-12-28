@@ -39,7 +39,7 @@ export function entriesFrom(lines: Line[]): Found {
     // Another heading of the same size starts something else.
     const stop = rest.findIndex(line => (endsList(line.text) && line.size >= lines[at].size - 1) || (small ? line.size > body - 0.6 : largest > body + 1 && line.size > largest - 0.5))
     const list = stop < 0 ? rest : rest.slice(0, stop)
-    const numbered = byNumber(list), parts = numbered ?? split(list)
+    const numbered = byNumber(list), parts = numbered ?? split(list), after = new Set(numbered ? cutTail(numbered) : [])
     const good = parts.filter(part => looksLikeSource(text(part)))
     // "Notes" and "Sources" can head anything. "References" means sources, even when there are only one or two.
     const named = /reference|bibliography|cited|citations/i.test(lines[at].text)
@@ -47,7 +47,7 @@ export function entriesFrom(lines: Line[]): Found {
     if (parts.length >= 3 ? good.length >= parts.length * 0.5 : few) {
       // In a numbered list every number is a source, also one without a year or a link.
       lists.unshift(result(numbered ?? good).entries)
-      for (const line of [lines[at], ...list]) inside.add(line)
+      for (const line of [lines[at], ...list]) if (!after.has(line)) inside.add(line)
       end = at
     } else if (!small && at > lines.length * 0.5) {
       // A list in a form that can't be cut up, such as a table. Its titles must not be taken for quotes.
@@ -110,6 +110,15 @@ function byNumber(lines: Line[]): Line[][] | null {
   }
   const longest = Math.max(...out.map(part => part.length))
   return (out.length >= 3 || (out.length === 2 && out.every(part => looksLikeSource(text(part))))) && longest <= Math.max(14, lines.length * 0.2) ? out : null
+}
+
+/** After the last source, the text can go on without a heading. A gap that's wider than any in the list parts the two, or a line that starts at the margin where all others are set in. */
+function cutTail(parts: Line[][]): Line[] {
+  const last = parts.at(-1)!, before = parts.slice(0, -1), together = (one: Line, two: Line) => one.page === two.page && one.side === two.side
+  const list = [...before.flat(), last[0]], widest = Math.max(0, ...list.slice(1).map((line, at) => (together(list[at], line) ? list[at].y - line.y : 0)))
+  const later = before.flatMap(part => part.slice(1)), inset = later.length >= 2 && later.every(line => line.x > line.left + 6)
+  const at = last.findIndex((line, at) => at > 0 && (together(last[at - 1], line) ? last[at - 1].y - line.y > Math.max(widest, line.size * 1.3) * 1.15 || (inset && line.x <= line.left + 6) : false))
+  return at < 0 ? [] : last.splice(at)
 }
 
 const looksLikeStart = (line: string) => /^\W*\d{1,3}\W*\s*[\p{Lu}“"‘']/u.test(line.replace(MARK, '$1 '))

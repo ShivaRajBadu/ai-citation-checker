@@ -219,3 +219,14 @@ test('in a Word file every numbered note and source is kept, and other numbered 
   const table = fromHtml(`<h1>Annual Review</h1><p>Text.</p><h2>References</h2><table><tr><td>No</td><td>Source</td></tr><tr><td>1</td><td>Tyler TR. Why People Obey the Law. 2006.</td></tr><tr><td>2</td><td>Commonwealth Ombudsman. Handling complaints.</td></tr></table>`)
   assert.deepEqual(table.entries.map(entry => [entry.label, entry.text]), [['1', 'Tyler TR. Why People Obey the Law. 2006.'], ['2', 'Commonwealth Ombudsman. Handling complaints.']])
 })
+
+test('what follows the last source without a heading isn’t part of it', async () => {
+  const list = ['1. Tyler TR. Why People Obey the Law. Princeton University Press; 2006.', '2. Citron DK. Technological due process. 2008;85(6):1249-1313.', '3. Cigna. Loneliness and the workplace: 2020 report. Cigna; 2020.']
+  const doc = await read(pdfOf([
+    [{ x: 60, y: 760, text: 'Review of the Programme', size: 22 }, ...column(Array(12).fill(filler), 60, 700)],
+    [{ x: 60, y: 760, text: 'References', size: 16 }, ...column(list, 60, 720), ...column(['This report was prepared for the council by its own staff.', 'Nobody else has checked it.'], 60, 650)],
+  ]))
+  assert.equal(doc.entries.length, 3)
+  assert.equal(doc.entries[2].text, 'Cigna. Loneliness and the workplace: 2020 report. Cigna; 2020.')
+  assert.ok(doc.paras.some(para => para.text.startsWith('This report was prepared')), 'it’s running text again')
+})
