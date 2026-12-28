@@ -2,7 +2,8 @@ import mammoth from 'mammoth'
 import { type HTMLElement, parse } from 'node-html-parser'
 import { mark, unmark } from '../text.ts'
 import { endsList, isListHeading, looksLikeSource } from './entries.ts'
-import { type Doc, type Entry, ReadProblem } from './types.ts'
+import { paperOfBlocks } from './paper.ts'
+import { type Block, type Doc, type Entry, ReadProblem } from './types.ts'
 
 const MOST_UNPACKED = 300 * 1024 * 1024
 
@@ -18,7 +19,7 @@ export async function readDocx(data: Uint8Array): Promise<Doc> {
 export function fromHtml(html: string): Doc {
   const root = parse(html)
   const doc: Doc = { kind: 'docx', title: '', paras: [], entries: [], tables: [], links: [] }
-  const list: Entry[] = [], notes: Entry[] = []
+  const list: Entry[] = [], notes: Entry[] = [], blocks: Block[] = []
   let under: string | undefined, level = 0, inList = 0
 
   // Word counts notes by an id of its own, which often starts at 2. A reader sees them numbered in the order they come.
@@ -44,6 +45,7 @@ export function fromHtml(html: string): Doc {
       if (!text) return
       level = /^h/.test(tag) ? Number(tag[1]) : level || 1
       under = text
+      blocks.push({ tag: 'h', level, text })
       if (tag === 'h1') doc.title ||= text
       if (isListHeading(text)) { inList = level; list.length = 0 } else if (inList && (level <= inList || endsList(text))) inList = 0
       return
@@ -56,6 +58,7 @@ export function fromHtml(html: string): Doc {
     if (tag === 'table') {
       const rows = node.querySelectorAll('tr').map(row => elements(row).map(textOf))
       if (rows.length > 1) doc.tables.push({ rows, under })
+      for (const cells of rows) if (cells.some(Boolean)) blocks.push({ tag: 'row', text: cells.filter(Boolean).join(' '), cells })
       if (!inList) return
       for (const row of node.querySelectorAll('tr')) {
         const cells = elements(row).map(textOf).filter(Boolean), label = cells.length > 1 ? cells[0].match(/^\[?(\d{1,3})[\].)]*$/)?.[1] : undefined
@@ -66,6 +69,7 @@ export function fromHtml(html: string): Doc {
     }
     const text = rawOf(node)
     if (!unmark(text)) return
+    blocks.push({ tag: tag === 'li' ? 'li' : 'p', text, label: order ? String(order) : undefined })
     if (inList) {
       const label = unmark(text).match(/^\[?(\d{1,3})[\].)]\s+/)
       const clean = label ? unmark(text).slice(label[0].length) : unmark(text)
@@ -81,6 +85,8 @@ export function fromHtml(html: string): Doc {
   }
   for (const node of elements(root)) block(node)
   doc.entries = [...list, ...notes.filter(note => note.text)]
+  for (const note of notes) if (note.text) blocks.push({ tag: 'note', text: note.text, label: note.label?.replace(/^\D+/, '') })
+  doc.paper = paperOfBlocks(blocks)
   if (!doc.paras.length && !doc.entries.length) throw new ReadProblem('There’s no text in this Word file.')
   return doc
 }

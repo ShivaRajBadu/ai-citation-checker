@@ -3,18 +3,19 @@ import { getDocument, OPS, type PDFPageProxy, VerbosityLevel } from 'pdfjs-dist/
 import type { TextItem } from 'pdfjs-dist/types/src/display/api'
 import { CLOSE, join, mark, OPEN, squash, unmark } from '../text.ts'
 import { entriesFrom } from './entries.ts'
-import { type Doc, type Line, type Para, ReadProblem, type Table } from './types.ts'
+import { paperOfLines, type Shape } from './paper.ts'
+import { type Bit, type Doc, type Line, type Para, ReadProblem, type Table } from './types.ts'
 
 const MOST_PAGES = 400
 
 type Piece = { text: string; x0: number; x1: number; y: number; size: number; space: boolean }
-type Cell = { text: string; x0: number; x1: number; links: string[]; /** A number at the start of a line, in larger print than the line. */ larger?: boolean }
+type Cell = { text: string; x0: number; x1: number; links: string[]; bits: Bit[]; /** A number at the start of a line, in larger print than the line. */ larger?: boolean }
 type Row = { y: number; size: number; cells: Cell[] }
 type Page = { number: number; rows: Row[]; box: number[] }
 type Spot = { url: string; x0: number; y0: number; x1: number; y1: number }
 
 export async function readPdf(data: Uint8Array): Promise<Doc> {
-  const { lines, tables, pages, title } = await open(data)
+  const { lines, tables, pages, title, shapes } = await open(data)
   if (lines.reduce((sum, line) => sum + line.text.length, 0) < 200) {
     throw new ReadProblem('There’s no text in this PDF, only pictures of pages. Run it through text recognition (OCR) first, or upload the Word file.')
   }
@@ -24,6 +25,7 @@ export async function readPdf(data: Uint8Array): Promise<Doc> {
     kind: 'pdf', pages, title: titleOf(title, lines), paras: [...parasOf(body.filter(line => !list.has(line))), ...parasOf(body.filter(line => list.has(line))).map(para => ({ ...para, listed: true }))], entries, unread,
     tables: tables.filter(table => !entries.length || !insideList(table, used)),
     links: body.flatMap(line => line.links.map(url => ({ url, text: unmark(line.text), page: line.page }))),
+    paper: paperOfLines(lines, shapes),
   }
 }
 
@@ -39,7 +41,7 @@ async function open(data: Uint8Array) {
   })
   try {
     if (pdf.numPages > MOST_PAGES) throw new ReadProblem(`This PDF has ${pdf.numPages} pages. The most it can check is ${MOST_PAGES}.`)
-    const lines: Line[] = [], tables: Table[] = []
+    const lines: Line[] = [], tables: Table[] = [], shapes: Shape[] = []
     const heights: number[] = [], all: Page[] = []
     for (let number = 1; number <= pdf.numPages; number++) {
       const page = await pdf.getPage(number)
@@ -48,6 +50,8 @@ async function open(data: Uint8Array) {
         .map(note => ({ url: note.url as string, x0: note.rect[0], y0: note.rect[1], x1: note.rect[2], y1: note.rect[3] }))
       const rows = rowsOf(content.items.filter((item): item is TextItem => 'str' in item), spots)
       heights[number] = page.view[3] - page.view[1]
+      const { width, height, transform } = page.getViewport({ scale: 1 })
+      shapes.push({ width, height, turn: transform })
       tables.push(...tablesOf(rows, number))
       all.push({ number, rows, box: page.view })
       page.cleanup()
@@ -65,7 +69,7 @@ async function open(data: Uint8Array) {
       for (const line of kept) if (line.page === number) line.text = respace(line.text)
       page.cleanup()
     }
-    return { lines: kept, tables, pages: pdf.numPages, title: (info?.info as { Title?: string } | undefined)?.Title }
+    return { lines: kept, tables, shapes, pages: pdf.numPages, title: (info?.info as { Title?: string } | undefined)?.Title }
   } finally {
     await task.destroy()
   }
@@ -164,12 +168,14 @@ function rowOf(group: Piece[], spots: Spot[]): Row {
     const raised = number && !larger && piece.y - y > size * 0.12 && (!cell || gap <= size * 1.2 || (!!next && next.x0 - piece.x1 <= size * 6))
     const text = raised ? mark(piece.text.replace(/\s|,\s*$/g, '')) : piece.text
     const links = spots.filter(spot => spot.y0 - 2 <= y + size * 0.4 && spot.y1 + 2 >= y + size * 0.2 && spot.x0 < piece.x1 && spot.x1 > piece.x0).map(spot => spot.url)
-    if (!cell || cell.larger || gap > size * 1.8) cells.push({ text, x0: piece.x0, x1: piece.x1, links, larger: !cell && larger })
+    const bit: Bit = { from: piece.x0, to: piece.x1, letters: raised ? 0 : squash(piece.text).length, ...(links.length ? { links } : {}) }
+    if (!cell || cell.larger || gap > size * 1.8) cells.push({ text, x0: piece.x0, x1: piece.x1, links, bits: [bit], larger: !cell && larger })
     else {
       const space = gap > size * 0.14 || (piece.space && gap > -size * 0.1) || /\s$/.test(cell.text) || /^\s/.test(text)
       cell.text = cell.text.trimEnd() + (space ? ' ' : '') + text.trimStart()
       cell.x1 = Math.max(cell.x1, piece.x1)
       cell.links.push(...links)
+      cell.bits.push(bit)
     }
   }
   for (const cell of cells) { cell.text = cell.text.replace(/\s+/g, ' ').trim(); cell.links = [...new Set(cell.links)] }
@@ -189,7 +195,7 @@ function linesOf(rows: Row[], page: number, from: number, width: number): Line[]
   const middle = gutter(cells, from, width)
   const line = (row: Row, cells: Cell[], side: Line['side']): Line => ({
     text: cells.map(cell => cell.text).join(' '), page, x: cells[0].x0, y: row.y, size: row.size, left: 0, side,
-    links: [...new Set(cells.flatMap(cell => cell.links))],
+    links: [...new Set(cells.flatMap(cell => cell.links))], bits: cells.flatMap(cell => cell.bits),
   })
   const lines: Line[] = []
   if (middle === null) lines.push(...rows.filter(row => row.cells.length).map(row => line(row, row.cells, 'full')))

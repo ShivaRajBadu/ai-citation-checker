@@ -5,12 +5,15 @@ import { byDoi, inBooks, inCrossref, inOpenAlex, inPubmed, NoAnswer, type Work }
 import { best, bookIn, compare, isBook, isBackReference, isLaw, isPrivate, isPublished, type Match, nearest, plain, titleIn } from './match.ts'
 import { open, openCopy, type Opened } from './open.ts'
 
-type Result = Pick<Finding, 'status' | 'say' | 'evidence'>
+type Result = Pick<Finding, 'status' | 'say' | 'evidence' | 'asked'>
 
 export const linksOf = (entry: Entry) =>
   [...new Set((entry.links.length ? entry.links.map(bare) : addressesIn(entry.text)).filter(url => /^https?:\/\//i.test(url) && !/^https?:\/\/(dx\.)?doi\.org\//i.test(url)))]
 
 const cite = (work: Work) => `“${work.title}”${work.authors.length ? `, ${work.authors.slice(0, 3).join(', ')}${work.authors.length > 3 ? ' and others' : ''}` : ''}${work.year ? `, ${work.year}` : ''}${work.where ? `, ${work.where}` : ''}`
+
+/** The same as cite(), in parts, so that they can be set beside what the report says. */
+const side = ({ title, authors, year, where, from }: Work, differs: NonNullable<Evidence['work']>['differs']) => ({ title, authors: authors.slice(0, 12), year, where, from, differs })
 
 /** Footnotes often hold several sources, parted by semicolons. Each is checked by itself. */
 export function parts(entry: Entry): Entry[] {
@@ -30,11 +33,11 @@ export function parts(entry: Entry): Entry[] {
 
 /** Looks for one source everywhere it could be, and says plainly what turned up. */
 export async function checkSource(entry: Entry): Promise<Result> {
-  const text = unmark(entry.text), evidence: Evidence[] = []
+  const text = unmark(entry.text), evidence: Evidence[] = [], asked: string[] = []
   const title = titleIn(text), published = isPublished(text), law = isLaw(text)
   const done = (status: Status, say: string): Result => {
     if (status !== 'found') evidence.push({ say: 'Look for it yourself.', url: `https://duckduckgo.com/?q=${encodeURIComponent(title ? `"${title}"` : text.slice(0, 180))}` })
-    return { status, say, evidence }
+    return { status, say, evidence, asked: asked.length ? asked : undefined }
   }
   if (isPrivate(text)) return { status: 'unchecked', say: 'This is an unpublished document, so only you can check it.', evidence }
   if (isBackReference(text)) return { status: 'unchecked', say: 'This note points to another one, and that one wasn’t found. Check it yourself.', evidence }
@@ -58,11 +61,10 @@ export async function checkSource(entry: Entry): Promise<Result> {
     else if (record?.work) {
       // A DOI points to one work only, so there the title may be written with more or fewer words around it.
       match = compare(text, title, record.work) ?? compare(text, null, record.work)
-      if (!match && written) { badDoi = 'Its DOI leads to something else'; evidence.push({ say: `The DOI ${doi} belongs to ${cite(record.work)}.`, url: record.work.url }) }
+      if (!match && written) { badDoi = 'Its DOI leads to something else'; evidence.push({ say: `The DOI ${doi} belongs to ${cite(record.work)}.`, url: record.work.url, work: side(record.work, ['title']) }) }
     }
   }
   // Takes the question, not the answer: once the source is found, nobody else needs to be asked.
-  const asked: string[] = []
   const more = async (name: string, ask: () => Promise<Work[]>) => {
     if (match?.same) return
     const found = await quietly(ask())
@@ -97,7 +99,7 @@ export async function checkSource(entry: Entry): Promise<Result> {
   const found = published || (match as Match | null)?.same ? match as Match | null : null
   for (const { url, page } of opened) evidence.push({ say: linkSays(page), url: page.copy && page.state !== 'open' ? page.copy.url : url })
   const gone = opened.filter(one => one.page.state === 'gone'), shut = opened.filter(one => one.page.state === 'shut'), open_ = opened.filter(one => one.page.state === 'open')
-  if (found) evidence.unshift({ say: `${found.same ? 'Found in' : 'Closest match in'} ${found.work.from}: ${cite(found.work)}.`, url: found.work.url })
+  if (found) evidence.unshift({ say: `${found.same ? 'Found in' : 'Closest match in'} ${found.work.from}: ${cite(found.work)}.`, url: found.work.url, work: side(found.work, found.same ? [] : found.differs) })
 
   if (found?.same) {
     if (badDoi) return done('look', `This source exists, but ${lower(badDoi)}.`)
@@ -120,7 +122,7 @@ export async function checkSource(entry: Entry): Promise<Result> {
   }
 
   const close = nearest(title, seen)
-  if (close) evidence.push({ say: `The closest title in ${close.from} is ${cite(close)}.`, url: close.url })
+  if (close) evidence.push({ say: `The closest title in ${close.from} is ${cite(close)}.`, url: close.url, work: side(close, ['title']) })
   if (silent.size) return done('unchecked', `${[...silent].join(' and ')} didn’t answer, so this source hasn’t been checked. Try again later.`)
   if (law) return open_.length ? done('found', 'The link opens. Laws and court cases aren’t in the catalogues, so check the details yourself.') : done('unchecked', 'Laws and court cases aren’t in the catalogues this tool can search.')
   // Without the largest catalogue, silence doesn’t mean that nobody knows a title.

@@ -47,7 +47,10 @@ export function checkTotals(table: Table): Omit<Finding, 'id'>[] {
       }
       out.push({
         ...base, status: 'look', say: `The figures above it add up to ${show(sum, step)}${total.percent ? '%' : ''}, not ${row.cells[column].trim()}.`,
-        evidence: [{ say: `${group.map(one => `${one.name || 'Row'} ${one.cells[column].trim()}`).join(' + ')} = ${show(sum, step)}${total.percent ? '%' : ''}. The difference is ${show(Math.abs(sum - total.value), step)}${total.percent ? ' points' : ''}.` }],
+        evidence: [{ say: `${group.map(one => `${one.name || 'Row'} ${one.cells[column].trim()}`).join(' + ')} = ${show(sum, step)}${total.percent ? '%' : ''}. The difference is ${show(Math.abs(sum - total.value), step)}${total.percent ? ' points' : ''}.`, sum: {
+          rows: group.map((one): [string, string] => [one.name || 'Row', one.cells[column].trim()]), all: `${show(sum, step)}${total.percent ? '%' : ''}`,
+          said: row.cells[column].trim(), off: `${show(Math.abs(sum - total.value), step)}${total.percent ? ' points' : ''}`,
+        } }],
       })
     }
     start = at + 1

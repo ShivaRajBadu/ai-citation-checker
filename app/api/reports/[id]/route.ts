@@ -1,3 +1,4 @@
+import { letGo } from '../../../../lib/draw.ts'
 import { isRunning, open, start } from '../../../../lib/jobs.ts'
 import { remove, share, update } from '../../../../lib/store.ts'
 
@@ -45,6 +46,7 @@ export async function PATCH(request: Request, { params }: Context) {
 export async function DELETE(_: Request, { params }: Context) {
   const { id } = await params
   if (isRunning(id)) return Response.json({ problem: 'Wait until the check is finished.' }, { status: 409 })
+  await letGo(id)
   await remove(id)
   return new Response(null, { status: 204 })
 }

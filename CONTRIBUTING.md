@@ -35,6 +35,7 @@ npm run check -- examples/sample-report.pdf --all
 - `lib/read/` turns a PDF or Word file into text, sources, tables and links
 - `lib/check/` has one file for each kind of check, plus `visit.ts`, which refuses addresses inside a private network
 - `lib/run.ts` runs every check on one report
+- `lib/places.ts` finds where a result stands on its page, and `lib/draw.ts` draws the pages
 - `lib/store.ts` keeps reports, decisions and shared links
 - `app/` and `components/` are the screens
 - `tests/pdf.ts` makes small PDF files, so a layout can be tested without a real report
