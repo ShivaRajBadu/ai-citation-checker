@@ -35,7 +35,7 @@ type Options = { accept?: string; most?: number; time?: number; hops?: number }
 
 const MOST_PDF = 30 * 1024 * 1024
 // Says who is asking, so that the owner of a site can look it up.
-const AGENT = 'Mozilla/5.0 (compatible; AICitationChecker/0.1; +https://github.com/ShivaRajBadu/ai-citation-checker)'
+const AGENT = 'Mozilla/5.0 (compatible; AICitationChecker/0.2; +https://github.com/ShivaRajBadu/ai-citation-checker)'
 
 /** Fetches one address, following a few redirects. Stops at a size and a time limit. */
 export async function visit(address: string, { accept = 'text/html,application/pdf;q=0.9,*/*;q=0.8', most = 6 * 1024 * 1024, time = 45_000, hops = 6 }: Options = {}): Promise<Page> {
